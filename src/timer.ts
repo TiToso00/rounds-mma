@@ -27,13 +27,22 @@ export const fmtS = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padSt
 export const fmtMs = (ms: number) => fmtS(Math.max(0, Math.ceil(ms / 1000)));
 
 export type NumKey = Exclude<keyof Cfg, 'tela'>;
-export type Step = { k: NumKey; l: string; min: number; max: number; step: number; f: (v: number) => string };
+export type Step = {
+  k: NumKey;
+  l: string;
+  hint?: string;
+  min: number;
+  max: number;
+  step: number;
+  time?: boolean; // abre roletas de minutos e segundos ao tocar no valor
+  f: (v: number) => string;
+};
 export const STEPS: Step[] = [
-  { k: 'r', l: 'Rounds', min: 1, max: 20, step: 1, f: (v) => String(v) },
-  { k: 'rd', l: 'Duração do round', min: 30, max: 900, step: 30, f: fmtS },
-  { k: 'd', l: 'Descanso', min: 0, max: 300, step: 15, f: (v) => (v ? fmtS(v) : 'Sem') },
-  { k: 'p', l: 'Preparação', min: 0, max: 30, step: 5, f: (v) => (v ? `${v} s` : 'Sem') },
-  { k: 'w', l: 'Aviso antes do fim', min: 0, max: 30, step: 5, f: (v) => (v ? `${v} s` : 'Sem') },
+  { k: 'r', l: 'Rounds', min: 1, max: 30, step: 1, f: (v) => String(v) },
+  { k: 'rd', l: 'Duração do round', min: 10, max: 1800, step: 15, time: true, f: fmtS },
+  { k: 'd', l: 'Descanso', min: 0, max: 600, step: 5, time: true, f: (v) => (v ? fmtS(v) : 'Sem') },
+  { k: 'p', l: 'Preparação', hint: 'bipe a cada segundo', min: 0, max: 60, step: 1, f: (v) => (v ? `${v} s` : 'Sem') },
+  { k: 'w', l: 'Contagem final', hint: 'bipe a cada segundo no fim do round', min: 0, max: 30, step: 1, f: (v) => (v ? `${v} s` : 'Sem') },
 ];
 
 export function buildPhases(c: Cfg): Phase[] {
