@@ -10,8 +10,12 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
-    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
 
@@ -40,7 +44,11 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/RoundsMMA.xcarchive" \
             CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
-            | tail -n 80
+            > "$RUNNER_TEMP/build.log" 2>&1 || {
+              echo "=== ERROS ==="; grep -nE "error:|fatal|failed|Error" "$RUNNER_TEMP/build.log" | grep -v "^.*-Werror" | tail -n 60
+              echo "=== FIM DO LOG ==="; tail -n 60 "$RUNNER_TEMP/build.log"
+              exit 1; }
+          xcodebuild -version
 
       - name: Empacotar IPA
         run: |
@@ -50,14 +58,21 @@ jobs:
           ls -la "$RUNNER_TEMP/out"
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: RoundsMMA-ipa
+          name: build-log-${{ matrix.os }}
+          path: ${{ runner.temp }}/build.log
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RoundsMMA-ipa-${{ matrix.os }}
           path: ${{ runner.temp }}/out/RoundsMMA.ipa
 
       - name: Publicar na página de Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          name: Rounds MMA (build ${{ github.run_number }})
+          tag_name: build-${{ github.run_number }}-${{ matrix.os }}
+          name: Rounds MMA (build ${{ github.run_number }}, ${{ matrix.os }})
           body: Arquivo para instalar com o Sideloadly. Baixe RoundsMMA.ipa abaixo.
           files: ${{ runner.temp }}/out/RoundsMMA.ipa
