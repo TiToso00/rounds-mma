@@ -1,0 +1,63 @@
+name: iOS IPA (sem assinatura, para Sideloadly)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Gerar projeto iOS
+        run: npx expo prebuild --platform ios --clean
+
+      - name: Compilar (Release, sem assinatura)
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -workspace ios/RoundsMMA.xcworkspace \
+            -scheme RoundsMMA \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/RoundsMMA.xcarchive" \
+            CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+            | tail -n 80
+
+      - name: Empacotar IPA
+        run: |
+          mkdir -p "$RUNNER_TEMP/out/Payload"
+          cp -R "$RUNNER_TEMP/RoundsMMA.xcarchive/Products/Applications/RoundsMMA.app" "$RUNNER_TEMP/out/Payload/"
+          cd "$RUNNER_TEMP/out" && zip -qry RoundsMMA.ipa Payload
+          ls -la "$RUNNER_TEMP/out"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RoundsMMA-ipa
+          path: ${{ runner.temp }}/out/RoundsMMA.ipa
+
+      - name: Publicar na página de Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Rounds MMA (build ${{ github.run_number }})
+          body: Arquivo para instalar com o Sideloadly. Baixe RoundsMMA.ipa abaixo.
+          files: ${{ runner.temp }}/out/RoundsMMA.ipa
